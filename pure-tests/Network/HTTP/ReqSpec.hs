@@ -2,13 +2,13 @@
 {-# LANGUAGE DeriveGeneric #-}
 {-# LANGUAGE FlexibleInstances #-}
 {-# LANGUAGE LambdaCase #-}
+{-# LANGUAGE NoMonomorphismRestriction #-}
 {-# LANGUAGE OverloadedStrings #-}
 {-# LANGUAGE QuasiQuotes #-}
 {-# LANGUAGE RankNTypes #-}
 {-# LANGUAGE RecordWildCards #-}
 {-# LANGUAGE ScopedTypeVariables #-}
 {-# LANGUAGE TypeApplications #-}
-{-# LANGUAGE NoMonomorphismRestriction #-}
 {-# OPTIONS_GHC -fno-warn-orphans #-}
 
 module Network.HTTP.ReqSpec (spec) where
@@ -38,7 +38,6 @@ import GHC.Generics
 import Language.Haskell.TH qualified as TH
 import Language.Haskell.TH.Quote qualified as TH
 import Network.HTTP.Client qualified as L
-import Network.HTTP.Req
 import Network.HTTP.Types qualified as Y
 import Test.Hspec
 import Test.Hspec.Core.Spec (SpecM)
@@ -47,6 +46,8 @@ import Text.URI (URI)
 import Text.URI qualified as URI
 import Text.URI.QQ qualified as QQ
 import Web.FormUrlEncoded qualified as F
+
+import Network.HTTP.Req
 
 spec :: Spec
 spec = do
@@ -277,7 +278,8 @@ spec = do
       it "cookie jar is set without modifications" $
         property $ \cjar -> do
           request <- req_ GET url NoReqBody (cookieJar cjar)
-          L.cookieJar request `shouldSatisfy` (maybe False (L.equalCookieJar cjar))
+          L.cookieJar request
+            `shouldSatisfy` (maybe False (L.equalCookieJar cjar))
     describe "basicAuth" $ do
       it "sets Authorization header to correct value" $
         property $ \username password -> do
@@ -412,7 +414,7 @@ spec = do
         -- 'Https, Option _) type checks, so we can catch if the type of scheme
         -- is unspecified.
         let testTypeOfQuoterResult ::
-              forall a s. (Typeable a) => (a, Option s) -> Bool
+              forall a s. Typeable a => (a, Option s) -> Bool
             testTypeOfQuoterResult _ = isJust $ eqT @a @(Url 'Https)
          in property $ testTypeOfQuoterResult [urlQ|https://example.org/|]
       it "doesn't work for invalid urls"
@@ -585,7 +587,9 @@ uriQuery uri = do
   let liftQueryParam = \case
         URI.QueryFlag t -> (URI.unRText t, Nothing)
         URI.QueryParam k v -> (URI.unRText k, Just (URI.unRText v))
-  Y.renderQuery True (Y.queryTextToQuery (liftQueryParam <$> (URI.uriQuery uri)))
+  Y.renderQuery
+    True
+    (Y.queryTextToQuery (liftQueryParam <$> (URI.uriQuery uri)))
 
 -- | Predict the headrs that should be set if the given 'URI' has username
 -- and password in it.

@@ -24,11 +24,12 @@ import Data.Text.Encoding qualified as T
 import Data.Text.IO qualified as TIO
 import Network.HTTP.Client qualified as L
 import Network.HTTP.Client.MultipartFormData qualified as LM
-import Network.HTTP.Req hiding (req)
-import Network.HTTP.Req qualified as Req
 import Network.HTTP.Types qualified as Y
 import Test.Hspec
 import Test.QuickCheck
+
+import Network.HTTP.Req hiding (req)
+import Network.HTTP.Req qualified as Req
 
 spec :: Spec
 spec = do
@@ -496,7 +497,7 @@ selector404
           _
           (L.StatusCodeException response chunk)
         )
-    ) =
+  ) =
     L.responseStatus response == Y.status404 && not (B.null chunk)
 selector404 _ = False
 
@@ -512,7 +513,7 @@ emptyObject :: Value
 emptyObject = Object Aeson.KeyMap.empty
 
 -- | Get a rendered JSON value as 'Text'.
-reflectJSON :: (ToJSON a) => a -> Text
+reflectJSON :: ToJSON a => a -> Text
 reflectJSON = T.decodeUtf8 . BL.toStrict . A.encode
 
 -- | Clarify to the type checker that the inner computation is in the 'IO'
