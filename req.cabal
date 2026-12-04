@@ -8,7 +8,7 @@ author: Mark Karpov <markkarpov92@gmail.com>
 tested-with:
   ghc ==9.10.3
   ghc ==9.12.4
-  ghc ==9.14.1
+  ghc ==9.14.2
 
 homepage: https://github.com/mrkkrp/req
 bug-reports: https://github.com/mrkkrp/req/issues
