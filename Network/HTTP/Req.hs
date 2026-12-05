@@ -1566,12 +1566,25 @@ headerRedacted name value = withRequest $ \x ->
 
 -- $cookies
 --
--- Support for cookies is quite minimalistic at the moment. It's possible to
--- specify which cookies to send using 'cookieJar' and inspect 'L.Response'
--- to extract 'L.CookieJar' from it (see 'responseCookieJar').
+-- Cookies to send are specified with 'cookieJar' and the 'L.CookieJar' of
+-- a response is obtained with 'responseCookieJar'. The latter contains the
+-- cookies that were sent, updated with the @Set-Cookie@ headers of the
+-- response, so passing it on to the next request is enough to maintain a
+-- session:
+--
+-- > main :: IO ()
+-- > main = runReq defaultHttpConfig $ do
+-- >   let cookies = https "httpbin.org" /: "cookies"
+-- >   r1 <-
+-- >     req GET (cookies /: "set") NoReqBody ignoreResponse $
+-- >       "foo" =: ("bar" :: Text)
+-- >   r2 <-
+-- >     req GET cookies NoReqBody bsResponse $
+-- >       cookieJar (responseCookieJar r1)
+-- >   liftIO $ print (responseBody r2)
 
--- | Use the given 'L.CookieJar'. A 'L.CookieJar' can be obtained from a
--- 'L.Response' record.
+-- | Use the given 'L.CookieJar', e.g. one obtained with
+-- 'responseCookieJar' from a previous response.
 cookieJar :: L.CookieJar -> Option scheme
 cookieJar jar = withRequest $ \x ->
   x{L.cookieJar = Just jar}
@@ -1917,7 +1930,9 @@ responseHeader ::
 responseHeader r h =
   (lookup (CI.mk h) . L.responseHeaders . toVanillaResponse) r
 
--- | Get the response 'L.CookieJar'.
+-- | Get the 'L.CookieJar' of a response, i.e. the cookies sent with the
+-- request (see 'cookieJar') updated with the @Set-Cookie@ headers of the
+-- response.
 responseCookieJar ::
   HttpResponse response =>
   response ->
