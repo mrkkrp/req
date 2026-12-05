@@ -1,4 +1,4 @@
-## Req 3.14.0
+## Req 4.0.0
 
 * Added the `httpConfigOnResponse` field to `HttpConfig`, which allows
   performing an action (e.g. logging) on the final response before it is
