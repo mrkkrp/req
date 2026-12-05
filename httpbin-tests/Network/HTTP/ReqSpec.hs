@@ -383,6 +383,35 @@ spec = do
         responseStatusCode r `shouldBe` 200
         responseStatusMessage r `shouldBe` "OK"
 
+  describe "limiting the size of response body" $
+    forM_ ["bytes", "stream-bytes"] $ \endpoint ->
+      context ("with " <> T.unpack endpoint) $
+        it "throws if and only if the limit is exceeded" $
+          property $ \(Small n') (Small limit') -> do
+            let n, limit :: Int
+                n = fromIntegral (n' :: Word)
+                limit = fromIntegral (limit' :: Word)
+                config =
+                  defaultHttpConfig
+                    { httpConfigMaxResponseBodySize = Just limit
+                    }
+                selector = \case
+                  ResponseBodyTooLargeException x -> x == limit
+                  _ -> False
+                performRequest =
+                  runReq config $
+                    req
+                      GET
+                      (httpbin /: endpoint /~ n)
+                      NoReqBody
+                      bsResponse
+                      ("chunk_size" =: (10 :: Int))
+            if n <= limit
+              then do
+                r <- performRequest
+                B.length (responseBody r) `shouldBe` n
+              else performRequest `shouldThrow` selector
+
 -- TODO /links
 -- TODO /image
 -- TODO /image/png

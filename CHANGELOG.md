@@ -21,6 +21,11 @@
   segment containing a slash was rendered as two segments. See [PR
   208](https://github.com/mrkkrp/req/pull/208).
 
+* Added the `httpConfigMaxResponseBodySize` field to `HttpConfig` and the
+  `ResponseBodyTooLargeException` constructor to `HttpException`. When the
+  limit is set, reading more bytes from the response body results in the
+  exception. [Issue 174](https://github.com/mrkkrp/req/issues/174).
+
 ## Req 3.13.4
 
 * Fixed empty ciphersuite list when compiling against `tls < 2.0.6`

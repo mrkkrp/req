@@ -208,7 +208,7 @@ import Blaze.ByteString.Builder qualified as BB
 import Control.Applicative
 import Control.Arrow (first, second)
 import Control.Exception hiding (Handler (..), TypeError)
-import Control.Monad (guard, void, (>=>))
+import Control.Monad (guard, void, when, (>=>))
 import Control.Monad.Base
 import Control.Monad.Catch (Handler (..), MonadCatch, MonadMask, MonadThrow)
 import Control.Monad.IO.Class
@@ -531,7 +531,8 @@ reqHandler consume request manager = do
         (preview, r') <- grabPreview httpConfigBodyPreviewLength r
         httpConfigOnResponse request r' preview
         mapM_ LI.throwHttp (httpConfigCheckResponse request r' preview)
-        consume r'
+        maybe (pure r') (`limitBody` r') httpConfigMaxResponseBodySize
+          >>= consume
     )
     >>= either handleHttpException return
 
@@ -720,7 +721,13 @@ data HttpConfig = HttpConfig
     -- | Max length of preview fragment of response body.
     --
     -- @since 3.6.0
-    httpConfigBodyPreviewLength :: forall a. Num a => a
+    httpConfigBodyPreviewLength :: forall a. Num a => a,
+    -- | Max number of bytes to read from response body. Reading more
+    -- results in 'ResponseBodyTooLargeException'. Default value: 'Nothing'
+    -- (no limit).
+    --
+    -- @since 4.0.0
+    httpConfigMaxResponseBodySize :: Maybe Int
   }
 
 -- | The default value of 'HttpConfig'.
@@ -755,7 +762,8 @@ defaultHttpConfig =
               L.ConnectionTimeout -> True
               _ -> False
           _ -> False,
-      httpConfigBodyPreviewLength = 1024
+      httpConfigBodyPreviewLength = 1024,
+      httpConfigMaxResponseBodySize = Nothing
     }
   where
     statusCode = Y.statusCode . L.responseStatus
@@ -1890,6 +1898,27 @@ grabPreview nbytes r = do
               else br
   return (target, r{L.responseBody = br'})
 
+-- | Make the 'L.BodyReader' of a response throw
+-- 'ResponseBodyTooLargeException' as soon as it yields more than the given
+-- number of bytes in total.
+limitBody ::
+  -- | Max number of bytes
+  Int ->
+  -- | Response with body reader inside
+  L.Response L.BodyReader ->
+  -- | Response with limited body reader inside
+  IO (L.Response L.BodyReader)
+limitBody nbytes r = do
+  nref <- newIORef (0 :: Int)
+  let br = do
+        chunk <- L.responseBody r
+        n <- (+ B.length chunk) <$> readIORef nref
+        writeIORef nref n
+        when (n > nbytes) $
+          throwIO (ResponseBodyTooLargeException nbytes)
+        return chunk
+  return r{L.responseBody = br}
+
 -- | Consume N bytes from 'L.BodyReader', return the target chunk, the
 -- leftover (may be empty), and whether we're done consuming the body.
 brReadN ::
@@ -2055,6 +2084,11 @@ data HttpException
   | -- | A wrapper with Aeson-produced 'String' describing why decoding
     -- failed
     JsonHttpException String
+  | -- | Response body is longer than the given limit, see
+    -- 'httpConfigMaxResponseBodySize'.
+    --
+    -- @since 4.0.0
+    ResponseBodyTooLargeException Int
   deriving (Show, Generic)
 
 instance Exception HttpException
