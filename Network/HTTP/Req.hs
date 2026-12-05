@@ -644,8 +644,10 @@ data HttpConfig = HttpConfig
     -- The variables may also specify a SOCKS proxy with the @socks5://@ or
     -- @socks5h://@ scheme. Default value: 'Nothing'.
     httpConfigProxy :: Maybe L.Proxy,
-    -- | How many redirects to follow when getting a resource. Default
-    -- value: 10.
+    -- | How many redirects to follow when getting a resource. With 0,
+    -- redirect responses are returned instead of being followed, but the
+    -- default 'httpConfigCheckResponse' throws on them since they are
+    -- non-2xx. Default value: 10.
     httpConfigRedirectCount :: Int,
     -- | Alternative 'L.Manager' to use. 'Nothing' (default value) means
     -- that the default implicit manager will be used (that's what you want
