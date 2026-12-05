@@ -459,6 +459,7 @@ instance Arbitrary HttpConfig where
         httpConfigRetryJudge _ _ = False
         httpConfigRetryJudgeException _ _ = False
         httpConfigBodyPreviewLength = 1024
+        httpConfigMaxResponseBodySize = Nothing
     return HttpConfig{..}
 
 instance Show HttpConfig where
