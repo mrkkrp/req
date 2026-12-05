@@ -12,6 +12,15 @@
 * Req no longer depends on `crypton-connection` and `data-default-class`
   directly. See [PR 205](https://github.com/mrkkrp/req/pull/205).
 
+* Added the `(/!)` operator, which appends a path segment to a `Url`
+  without percent-encoding it. This allows us to call e.g. OData services.
+  [Issue 157](https://github.com/mrkkrp/req/issues/157).
+
+* `renderUrl` now percent-encodes path segments in the same way they are
+  encoded in requests. Previously they were rendered as is, so e.g. a
+  segment containing a slash was rendered as two segments. See [PR
+  208](https://github.com/mrkkrp/req/pull/208).
+
 ## Req 3.13.4
 
 * Fixed empty ciphersuite list when compiling against `tls < 2.0.6`
