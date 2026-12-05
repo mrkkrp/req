@@ -433,6 +433,7 @@ instance Arbitrary HttpConfig where
     httpConfigRedirectCount <- arbitrary
     let httpConfigAltManager = Nothing
         httpConfigCheckResponse _ _ _ = Nothing
+        httpConfigOnResponse _ _ _ = pure ()
         httpConfigRetryPolicy = retryPolicyDefault
         httpConfigRetryJudge _ _ = False
         httpConfigRetryJudgeException _ _ = False
