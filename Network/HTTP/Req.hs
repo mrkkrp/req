@@ -115,6 +115,7 @@ module Network.HTTP.Req
     https,
     (/~),
     (/:),
+    (/!),
     useHttpURI,
     useHttpsURI,
     useURI,
@@ -1005,8 +1006,9 @@ instance HttpMethod method => RequestComponent (Tagged "method" method) where
 -- and @('/:')@ operators to grow the path one piece at a time. Every single
 -- path piece will be URL(percent)-encoded, so using @('/~')@ and @('/:')@ is
 -- the only way to have forward slashes between path segments. This approach
--- makes working with dynamic path segments easy and safe. See the examples
--- below for how to represent various 'Url's (make sure the
+-- makes working with dynamic path segments easy and safe. The @('/!')@
+-- operator is an escape hatch that appends a path piece as is. See the
+-- examples below for how to represent various 'Url's (make sure the
 -- @OverloadedStrings@ language extension is enabled).
 --
 -- ==== __Examples__
@@ -1026,10 +1028,14 @@ instance HttpMethod method => RequestComponent (Tagged "method" method) where
 -- > https "httpbin.org" /: "bytes" /~ (10 :: Int)
 -- > -- https://httpbin.org/bytes/10
 --
+-- > https "example.com" /: "v1" /! "hash(value='foo')"
+-- > -- https://example.com/v1/hash(value='foo')
+--
 -- > https "юникод.рф"
 -- > -- https://%D1%8E%D0%BD%D0%B8%D0%BA%D0%BE%D0%B4.%D1%80%D1%84
 data Url (scheme :: Scheme) = Url Scheme (NonEmpty Text)
-  -- NOTE The second value is the path segments in reversed order.
+  -- NOTE The second value is the path segments, as they are sent, in
+  -- reversed order followed by the host.
   deriving (Eq, Ord, Show, Data, Generic)
 
 type role Url nominal
@@ -1060,7 +1066,9 @@ https = Url Https . pure
 infixl 5 /~
 
 (/~) :: ToHttpApiData a => Url scheme -> a -> Url scheme
-Url secure path /~ segment = Url secure (NE.cons (toUrlPiece segment) path)
+url /~ segment = url /! encodePathSegment (toUrlPiece segment)
+  where
+    encodePathSegment = T.decodeUtf8 . Y.urlEncode False . T.encodeUtf8
 
 -- | A type-constrained version of @('/~')@ to remove ambiguity in the cases
 -- when the next URL piece is a 'Data.Text.Text' literal.
@@ -1069,7 +1077,21 @@ infixl 5 /:
 (/:) :: Url scheme -> Text -> Url scheme
 (/:) = (/~)
 
+-- | Grow a given 'Url' appending a single path segment to it as is, without
+-- percent-encoding. This is useful when the path must contain characters
+-- that @('/:')@ would encode, such as @(@, @)@, and @'@ in OData URLs.
+--
+-- @since 3.14.0
+infixl 5 /!
+
+(/!) :: Url scheme -> Text -> Url scheme
+Url secure path /! segment = Url secure (NE.cons segment path)
+
 -- | Render a 'Url' as 'Text'.
+--
+-- __Note__: since version /3.14.0/ path segments are percent-encoded in
+-- the same way as in requests. Previously 'renderUrl' inserted them
+-- verbatim, which could produce a URL different from the requested one.
 --
 -- @since 3.4.0
 renderUrl :: Url scheme -> Text
@@ -1214,8 +1236,7 @@ instance RequestComponent (Url scheme) where
               Http -> 80
               Https -> 443,
             L.host = Y.urlEncode False (T.encodeUtf8 host),
-            L.path =
-              (BL.toStrict . BB.toLazyByteString . Y.encodePathSegments) path
+            L.path = T.encodeUtf8 (foldMap ("/" <>) path)
           }
 
 ----------------------------------------------------------------------------

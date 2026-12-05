@@ -111,6 +111,18 @@ spec = do
           request <- req_ GET url' NoReqBody mempty
           L.host request `shouldBe` urlEncode host
           L.path request `shouldBe` encodePathPieces pieces
+    describe "(/!)" $ do
+      it "attaches a path piece as is" $
+        property $ \host pieces piece -> do
+          let url' = foldl (/:) (https host) pieces /! piece
+          request <- req_ GET url' NoReqBody mempty
+          L.host request `shouldBe` urlEncode host
+          L.path request
+            `shouldBe` encodePathPieces pieces <> "/" <> T.encodeUtf8 piece
+      it "preserves OData syntax" $ do
+        let url' = https "example.com" /: "v1" /! "hash(value='foo')"
+        request <- req_ GET url' NoReqBody mempty
+        L.path request `shouldBe` "/v1/hash(value='foo')"
 
     describe "useHttpURI" $ do
       it "does not recognize non-http schemes" $
@@ -200,6 +212,15 @@ spec = do
           it "renders correctly" $ do
             let (uriHttp, _) = [urlQ|https://httpbin.org/here/we/go|]
             renderUrl uriHttp `shouldBe` "https://httpbin.org/here/we/go"
+      it "renders the path as it is sent" $
+        property $ \pieces -> do
+          let url' = foldl (/:) url (pieces :: [Text])
+          request <- req_ GET url' NoReqBody mempty
+          let path' = T.decodeUtf8 (L.path request)
+          renderUrl url' `shouldBe` "https://httpbin.org" <> path'
+      it "percent-encodes path segments, except those added with (/!)" $
+        renderUrl (url /: "foo" /: "bar/baz" /: "a b" /! "c(d)")
+          `shouldBe` "https://httpbin.org/foo/bar%2Fbaz/a%20b/c(d)"
 
   describe "bodies" $ do
     describe "NoReqBody" $
