@@ -1,3 +1,9 @@
+## Req 3.14.0
+
+* Added the `httpConfigOnResponse` field to `HttpConfig`, which allows
+  performing an action (e.g. logging) on the final response before it is
+  checked. See [PR 184](https://github.com/mrkkrp/req/pull/184).
+
 ## Req 3.13.4
 
 * Fixed empty ciphersuite list when compiling against `tls < 2.0.6`

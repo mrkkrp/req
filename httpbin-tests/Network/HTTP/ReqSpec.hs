@@ -16,6 +16,7 @@ import Data.Aeson.KeyMap qualified as Aeson.KeyMap
 import Data.ByteString qualified as B
 import Data.ByteString.Lazy qualified as BL
 import Data.Functor.Identity (runIdentity)
+import Data.IORef
 import Data.Maybe (fromJust)
 import Data.Proxy
 import Data.Text (Text)
@@ -50,6 +51,17 @@ spec = do
     $ it "throws indeed"
     $ blindlyThrowing (req GET httpbin NoReqBody ignoreResponse mempty)
       `shouldThrow` anyException
+
+  describe "response hook via httpConfigOnResponse" $
+    it "receives the response before it is checked" $ do
+      ref <- newIORef Nothing
+      let onResponse _ r preview =
+            writeIORef ref (Just (L.responseStatus r, B.null preview))
+      runReq
+        defaultHttpConfig{httpConfigOnResponse = onResponse}
+        (req GET (httpbin /: "foo") NoReqBody ignoreResponse mempty)
+        `shouldThrow` selector404
+      readIORef ref `shouldReturn` Just (Y.status404, False)
 
   describe "isStatusCodeException"
     $ it "extracts non-2xx response"

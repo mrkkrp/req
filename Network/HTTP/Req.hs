@@ -530,6 +530,7 @@ reqHandler consume request manager = do
                 )
             )
         (preview, r') <- grabPreview httpConfigBodyPreviewLength r
+        httpConfigOnResponse request r' preview
         mapM_ LI.throwHttp (httpConfigCheckResponse request r' preview)
         consume r'
     )
@@ -538,9 +539,10 @@ reqHandler consume request manager = do
 -- | Mostly like 'req' with respect to its arguments, but accepts a callback
 -- that allows the request to be performed in an arbitrary fashion.
 --
--- This function /does not/ perform handling\/wrapping exceptions, checking
--- response (with 'httpConfigCheckResponse'), and retrying. It only prepares
--- 'L.Request' and allows you to use it.
+-- This function /does not/ perform handling\/wrapping exceptions, calling
+-- 'httpConfigOnResponse', checking response (with
+-- 'httpConfigCheckResponse'), and retrying. It only prepares 'L.Request'
+-- and allows you to use it.
 --
 -- @since 0.3.0
 req' ::
@@ -688,6 +690,18 @@ data HttpConfig = HttpConfig
       L.Response b ->
       ByteString ->
       Maybe L.HttpExceptionContent,
+    -- | Action to perform on the final response (after retrying) right
+    -- before it is checked by 'httpConfigCheckResponse', e.g. for logging.
+    -- It receives the same arguments as 'httpConfigCheckResponse'. Default
+    -- value: @\\_ _ _ -> pure ()@.
+    --
+    -- @since 3.14.0
+    httpConfigOnResponse ::
+      forall b.
+      L.Request ->
+      L.Response b ->
+      ByteString ->
+      IO (),
     -- | The retry policy to use for request retrying. By default 'def' is
     -- used (see 'RetryPolicyM').
     --
@@ -731,6 +745,7 @@ defaultHttpConfig =
          in if 200 <= scode && scode < 300
               then Nothing
               else Just (L.StatusCodeException (void response) preview),
+      httpConfigOnResponse = \_ _ _ -> pure (),
       httpConfigRetryPolicy = retryPolicyDefault,
       httpConfigRetryJudge = \_ response ->
         statusCode response
