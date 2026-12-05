@@ -687,7 +687,7 @@ data HttpConfig = HttpConfig
     -- It receives the same arguments as 'httpConfigCheckResponse'. Default
     -- value: @\\_ _ _ -> pure ()@.
     --
-    -- @since 3.14.0
+    -- @since 4.0.0
     httpConfigOnResponse ::
       forall b.
       L.Request ->
@@ -1081,7 +1081,7 @@ infixl 5 /:
 -- percent-encoding. This is useful when the path must contain characters
 -- that @('/:')@ would encode, such as @(@, @)@, and @'@ in OData URLs.
 --
--- @since 3.14.0
+-- @since 4.0.0
 infixl 5 /!
 
 (/!) :: Url scheme -> Text -> Url scheme
@@ -1089,7 +1089,7 @@ Url secure path /! segment = Url secure (NE.cons segment path)
 
 -- | Render a 'Url' as 'Text'.
 --
--- __Note__: since version /3.14.0/ path segments are percent-encoded in
+-- __Note__: since version /4.0.0/ path segments are percent-encoded in
 -- the same way as in requests. Previously 'renderUrl' inserted them
 -- verbatim, which could produce a URL different from the requested one.
 --
