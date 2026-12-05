@@ -4,6 +4,14 @@
   performing an action (e.g. logging) on the final response before it is
   checked. See [PR 184](https://github.com/mrkkrp/req/pull/184).
 
+* The global manager is now created with `newTlsManager` from
+  `http-client-tls`, so `socks5://` and `socks5h://` URLs in the
+  `HTTP_PROXY` and `HTTPS_PROXY` environment variables are now supported.
+  [Issue 66](https://github.com/mrkkrp/req/issues/66).
+
+* Req no longer depends on `crypton-connection` and `data-default-class`
+  directly. See [PR 205](https://github.com/mrkkrp/req/pull/205).
+
 ## Req 3.13.4
 
 * Fixed empty ciphersuite list when compiling against `tls < 2.0.6`

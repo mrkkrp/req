@@ -236,7 +236,6 @@ import Data.ByteString qualified as B
 import Data.ByteString.Lazy qualified as BL
 import Data.CaseInsensitive qualified as CI
 import Data.Data (Data)
-import Data.Default.Class (def)
 import Data.Function (on)
 import Data.IORef
 import Data.Kind (Constraint, Type)
@@ -256,7 +255,6 @@ import GHC.TypeLits
 import Language.Haskell.TH qualified as TH
 import Language.Haskell.TH.Quote qualified as TH
 import Language.Haskell.TH.Syntax qualified as TH
-import Network.Connection qualified as NC
 import Network.HTTP.Client qualified as L
 import Network.HTTP.Client.Internal qualified as LI
 import Network.HTTP.Client.MultipartFormData qualified as LM
@@ -592,27 +590,17 @@ req' method url body options m = do
 withReqManager :: MonadIO m => (L.Manager -> m a) -> m a
 withReqManager m = m globalManager
 
--- | The global 'L.Manager' that 'req' uses. Here we just go with the
--- default settings, so users don't need to deal with this manager stuff at
--- all, but when we create a request, instance 'HttpConfig' can affect the
--- default settings via 'getHttpConfig'.
+-- | The global 'L.Manager' that 'req' uses, created by 'L.newTlsManager'.
+-- 'HttpConfig' adjusts individual requests, not the manager.
 --
 -- A note about safety, in case 'unsafePerformIO' looks suspicious to you.
 -- The value of 'globalManager' is named and lives on top level. This means
 -- it will be shared, i.e. computed only once on the first use of the
--- manager. From that moment on the 'IORef' will simply be reused—exactly the
+-- manager. From that moment on the manager will simply be reused—exactly the
 -- behavior we want here in order to maximize connection sharing. GHC could
 -- spoil the plan by inlining the definition, hence the @NOINLINE@ pragma.
 globalManager :: L.Manager
-globalManager = unsafePerformIO $ do
-  context <- NC.initConnectionContext
-  let settings =
-        L.mkManagerSettingsContext
-          (Just context)
-          def
-          Nothing
-  manager <- L.newManager settings
-  return manager
+globalManager = unsafePerformIO L.newTlsManager
 {-# NOINLINE globalManager #-}
 
 ----------------------------------------------------------------------------
@@ -653,7 +641,8 @@ class MonadIO m => MonadHttp m where
 data HttpConfig = HttpConfig
   { -- | Proxy to use. By default values of @HTTP_PROXY@ and @HTTPS_PROXY@
     -- environment variables are respected, this setting overwrites them.
-    -- Default value: 'Nothing'.
+    -- The variables may also specify a SOCKS proxy with the @socks5://@ or
+    -- @socks5h://@ scheme. Default value: 'Nothing'.
     httpConfigProxy :: Maybe L.Proxy,
     -- | How many redirects to follow when getting a resource. Default
     -- value: 10.
