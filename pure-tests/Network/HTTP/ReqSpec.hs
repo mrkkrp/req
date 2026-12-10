@@ -25,8 +25,7 @@ import Data.ByteString.Char8 qualified as B8
 import Data.ByteString.Lazy qualified as BL
 import Data.CaseInsensitive qualified as CI
 import Data.Either (isRight)
-import Data.List.NonEmpty qualified as NE
-import Data.Maybe (fromJust, fromMaybe, isJust, isNothing)
+import Data.Maybe (fromJust, isJust, isNothing)
 import Data.Proxy
 import Data.Text (Text)
 import Data.Text qualified as T
@@ -142,6 +141,18 @@ spec = do
           lookup "Authorization" (L.requestHeaders request)
             `shouldBe` uriBasicAuth uri
     describe "useHttpsURI" $ do
+      it "keeps the path as the URI spells it"
+        $ forM_
+          [ ("https://example.org", ""),
+            ("https://example.org/", "/"),
+            ("https://example.org/a//b/", "/a//b/"),
+            ("https://example.org/b;c/%3B/a%20b", "/b;c/%3B/a%20b")
+          ]
+        $ \(s, path) -> do
+          uri <- URI.mkURI s
+          let (url', options) = fromJust (useHttpsURI uri)
+          request <- req_ GET url' NoReqBody options
+          L.path request `shouldBe` path
       it "does not recognize non-https schemes" $
         property $ \uri ->
           when (URI.uriScheme uri /= Just [QQ.scheme|https|]) $
@@ -597,12 +608,9 @@ uriPort def uri =
   maybe def (fromIntegral) $
     either (const Nothing) Just (URI.uriAuthority uri) >>= URI.authPort
 
--- | Get the path from a 'URI'.
+-- | Get the path from a 'URI', with its segments as the 'URI' spells them.
 uriPath :: URI -> ByteString
-uriPath uri = fromMaybe "" $ do
-  (trailingSlash, xs) <- URI.uriPath uri
-  let pref = (encodePathPieces . fmap URI.unRText . NE.toList) xs
-  return $ if trailingSlash then pref <> "/" else pref
+uriPath = T.encodeUtf8 . foldMap (("/" <>) . URI.rtextSpelling) . URI.uriPath
 
 -- | Get the query string from a 'URI'.
 uriQuery :: URI -> ByteString
