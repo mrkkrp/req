@@ -1,3 +1,14 @@
+## Unreleased
+
+* Req now works with `modern-uri` 1.0.0.0. `useHttpURI`, `useHttpsURI`,
+  and `useURI` now keep the path of a `URI` as it is spelled: its segments
+  are sent as they appear in the `URI` rather than decoded and
+  percent-encoded again, so `https://example.org/b;c` and
+  `https://example.org/b%3Bc` are no longer the same request, and empty
+  segments and a trailing slash are kept, as in
+  `https://example.org/a//b/`. See [PR
+  210](https://github.com/mrkkrp/req/pull/210).
+
 ## Req 4.0.0
 
 * Added the `httpConfigOnResponse` field to `HttpConfig`, which allows

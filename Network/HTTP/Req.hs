@@ -1123,10 +1123,7 @@ useHttpURI :: URI -> Maybe (Url 'Http, Option scheme)
 useHttpURI uri = do
   guard (URI.uriScheme uri == Just [QQ.scheme|http|])
   urlHead <- http <$> uriHost uri
-  let url = case URI.uriPath uri of
-        Nothing -> urlHead
-        Just uriPath -> uriPathToUrl uriPath urlHead
-  return (url, uriOptions uri)
+  return (uriPathToUrl (URI.uriPath uri) urlHead, uriOptions uri)
 
 -- | Just like 'useHttpURI', but expects the “https” scheme.
 --
@@ -1135,22 +1132,15 @@ useHttpsURI :: URI -> Maybe (Url 'Https, Option scheme)
 useHttpsURI uri = do
   guard (URI.uriScheme uri == Just [QQ.scheme|https|])
   urlHead <- https <$> uriHost uri
-  let url = case URI.uriPath uri of
-        Nothing -> urlHead
-        Just uriPath -> uriPathToUrl uriPath urlHead
-  return (url, uriOptions uri)
+  return (uriPathToUrl (URI.uriPath uri) urlHead, uriOptions uri)
 
--- | Convert URI path to a 'Url'. Internal.
+-- | Convert URI path to a 'Url', keeping the segments as the 'URI' spells
+-- them. Internal.
 --
 -- @since 3.9.0
-uriPathToUrl ::
-  (Bool, NonEmpty (URI.RText 'URI.PathPiece)) ->
-  Url scheme ->
-  Url scheme
-uriPathToUrl (trailingSlash, xs) urlHead =
-  if trailingSlash then path /: T.empty else path
-  where
-    path = foldl' (/:) urlHead (URI.unRText <$> NE.toList xs)
+uriPathToUrl :: [URI.RText 'URI.PathPiece] -> Url scheme -> Url scheme
+uriPathToUrl segments urlHead =
+  foldl' (/!) urlHead (URI.rtextSpelling <$> segments)
 
 -- | A combination of 'useHttpURI' and 'useHttpsURI' for cases when scheme
 -- is not known in advance.
