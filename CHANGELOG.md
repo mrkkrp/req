@@ -1,4 +1,4 @@
-## Unreleased
+## Req 4.0.1
 
 * Req now works with `modern-uri` 1.0.0.0. `useHttpURI`, `useHttpsURI`,
   and `useURI` now keep the path of a `URI` as it is spelled: its segments
